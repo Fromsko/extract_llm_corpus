@@ -1,0 +1,135 @@
+name: Knowledge Extraction
+
+on:
+  # 定时触发 - 每天凌晨2点
+  schedule:
+    - cron: "0 18 * * *" # UTC 18:00 = 北京时间 02:00
+
+  # 手动触发
+  workflow_dispatch:
+    inputs:
+      domain:
+        description: "抽取领域 (all 或具体领域ID如 python, go, stm32, hal)"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - python
+          - go
+          - javascript
+          - stm32
+          - hal
+          - rtos
+          - design-patterns
+          - solid
+          - clean-code
+          - prompt-engineering
+          - github-actions
+          - algorithms
+          - data-structures
+      samples:
+        description: "每个主题的样本数"
+        required: true
+        default: "3"
+        type: string
+
+env:
+  GO_VERSION: "1.22"
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Cache Go modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: Build
+        run: |
+          cd knowledge_agent
+          go build -o knowledge-agent ./cmd
+
+      - name: Run Knowledge Extraction
+        env:
+          GLM_API_KEY: ${{ secrets.GLM_API_KEY }}
+        run: |
+          cd knowledge_agent
+          ./knowledge-agent \
+            -domain ${{ github.event.inputs.domain || 'all' }} \
+            -samples ${{ github.event.inputs.samples || '3' }} \
+            -output ./knowledge_base
+
+      - name: Check for changes
+        id: check_changes
+        run: |
+          cd knowledge_agent
+          if [[ -n $(git status --porcelain knowledge_base/) ]]; then
+            echo "changes=true" >> $GITHUB_OUTPUT
+          else
+            echo "changes=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Commit and Push
+        if: steps.check_changes.outputs.changes == 'true'
+        run: |
+          cd knowledge_agent
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add knowledge_base/
+          git commit -m "knowledge: Auto extraction $(date +'%Y-%m-%d %H:%M')"
+          git push
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: knowledge-base-${{ github.run_number }}
+          path: knowledge_agent/knowledge_base/
+          retention-days: 30
+
+  # 生成 Markdown 文档
+  generate-docs:
+    needs: extract
+    runs-on: ubuntu-latest
+    if: github.event.inputs.domain == 'all' || github.event_name == 'schedule'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main # 获取最新的提交
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Generate Markdown Docs
+        run: |
+          cd knowledge_agent
+          # TODO: 添加 Markdown 生成脚本
+          echo "Markdown generation placeholder"
+
+      - name: Deploy to GitHub Pages
+        if: false # 暂时禁用
+        uses: peaceiris/actions-gh-pages@v3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./knowledge_agent/docs

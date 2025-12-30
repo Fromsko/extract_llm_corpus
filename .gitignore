@@ -1,0 +1,59 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+go.work
+go.work.sum
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs
+*.log
+logs/
+
+# Environment
+.env
+.env.local
+*.local
+
+# Extracted data (optional, uncomment if needed)
+# extracted_data/
+# knowledge_base/
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+
+# Model files
+*.bin
+*.safetensors
+*.gguf
+
+# Lock files (optional)
+# uv.lock
